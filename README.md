@@ -30,6 +30,6 @@ group_by_type: false
 max_height: 520
 ```
 
-Les noms et les types viennent de la correspondance MAC de l'intégration (`MAC;Nom;Type`). Une icône est prévue pour les types suivants : Réseau, Téléphonie, Serveur, Bureautique, Relais, ESPHome, Prise, Tuya, Caméra, Chauffage, Énergie, Robot, Multimédia, PC, Téléphone.
+Les noms et les types viennent de la correspondance MAC de l'intégration (`MAC;Nom;Type`). Une icône est prévue pour les types suivants : Réseau, Téléphonie, Serveur, Bureautique, Relais, ESPHome, Prise, Tuya, Caméra, Chauffage, Énergie, Robot, Multimédia, PC, Téléphone, Compteur, Électroménager, Piscine.
 
 Licence MIT

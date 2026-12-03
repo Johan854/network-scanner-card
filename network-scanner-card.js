@@ -5,7 +5,7 @@
  * Style verre, thème clair/sombre automatique, éditeur visuel, textes en français.
  * Auteur : Johan854 — Licence MIT
  */
-const NSC_VERSION = "1.1.0";
+const NSC_VERSION = "1.1.1";
 
 /* === NUANCE COMMUNE v2 (cartes Johan854) === */
 const GV_NUANCES = [["braise", "Braise (rouge)", "#e0524f"], ["ocean", "Océan (bleu)", "#2f8fd8"], ["lagon", "Lagon (turquoise)", "#1fb5a8"], ["foret", "Forêt (vert)", "#3fae5a"], ["lavande", "Lavande (violet)", "#8a63d8"], ["framboise", "Framboise (rose)", "#e05597"], ["ambre", "Ambre (orange)", "#e8902c"], ["ardoise", "Ardoise (neutre)", "#7d8595"]];
@@ -49,6 +49,9 @@ const NSC_TYPE_ICONS = {
   "multimédia": "mdi:television-play",
   "pc": "mdi:desktop-tower-monitor",
   "téléphone": "mdi:cellphone",
+  "compteur": "mdi:meter-electric",
+  "électroménager": "mdi:chef-hat",
+  "piscine": "mdi:pool",
   "inconnu": "mdi:help-network-outline",
 };
 
