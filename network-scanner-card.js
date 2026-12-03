@@ -1,19 +1,37 @@
+{ // bloc isolé
 /*
- * Network Scanner Card — carte Lovelace pour l'intégration Network Scanner
+ * Network Scanner Card (FR)
+ * Liste des appareils du réseau (nom, IP, fabricant) pour l'intégration Network Scanner.
  * Style verre, thème clair/sombre automatique, éditeur visuel, textes en français.
  * Auteur : Johan854 — Licence MIT
  */
+const NSC_VERSION = "1.1.0";
 
-const NSC_VERSION = "1.0.0";
-
-const NSC_ACCENTS = {
-  bleu: 212,
-  cyan: 190,
-  vert: 150,
-  violet: 265,
-  rose: 330,
-  orange: 28,
+/* === NUANCE COMMUNE v2 (cartes Johan854) === */
+const GV_NUANCES = [["braise", "Braise (rouge)", "#e0524f"], ["ocean", "Océan (bleu)", "#2f8fd8"], ["lagon", "Lagon (turquoise)", "#1fb5a8"], ["foret", "Forêt (vert)", "#3fae5a"], ["lavande", "Lavande (violet)", "#8a63d8"], ["framboise", "Framboise (rose)", "#e05597"], ["ambre", "Ambre (orange)", "#e8902c"], ["ardoise", "Ardoise (neutre)", "#7d8595"]];
+const GV_DEFAULTS = { nuance: "theme", intensite: 1 };
+const gvAccent = (c) => {
+  const p = c && c.nuance_perso;
+  if (c && c.nuance === "perso") {
+    if (Array.isArray(p) && p.length === 3) return "#" + p.map((v) => Math.max(0, Math.min(255, Math.round(+v || 0))).toString(16).padStart(2, "0")).join("");
+    if (typeof p === "string" && /^#?[0-9a-f]{6}$/i.test(p.trim())) return "#" + p.trim().replace("#", "");
+  }
+  const n = GV_NUANCES.find((x) => x[0] === (c && c.nuance));
+  return n ? n[2] : "var(--carte-nuance)";
 };
+const gvStyle = (c, dark) => {
+  const i = Number(c && c.intensite), ai = Number.isFinite(i) ? Math.max(0, Math.min(2, i)) : 1;
+  const m = (pct, base) => `color-mix(in srgb,var(--acc-ui) ${+(pct * ai).toFixed(1)}%,${base})`;
+  const bg = dark ? `linear-gradient(160deg,${m(5, "#1b1e32")} 0%,${m(11, "#1f1b2c")} 55%,${m(22, "#1c1620")} 100%)`
+    : `linear-gradient(160deg,${m(2, "#f8f9fd")} 0%,${m(5, "#eef1f8")} 55%,${m(11, "#f8f8fa")} 100%)`;
+  return `--acc-ui:${gvAccent(c)};--g-bg-x:${bg};--acc-ui-x:color-mix(in srgb,var(--acc-ui) ${dark ? "80%,#fff" : "82%,#000"})`;
+};
+const GV_FIELDS = [
+  { name: "nuance", selector: { select: { mode: "dropdown", options: [{ value: "theme", label: "Selon le thème (couleurs d'origine)" }, ...GV_NUANCES.map((n) => ({ value: n[0], label: n[1] })), { value: "perso", label: "Personnalisée" }] } } },
+  { name: "nuance_perso", selector: { color_rgb: {} } },
+  { name: "intensite", selector: { number: { min: 0, max: 2, step: 0.1, mode: "slider" } } }];
+const GV_LABELS = { nuance: "Nuance de couleur", nuance_perso: "Couleur personnalisée (nuance « Personnalisée »)", intensite: "Intensité de la nuance" };
+/* === FIN NUANCE COMMUNE === */
 
 const NSC_TYPE_ICONS = {
   "réseau": "mdi:router-network",
@@ -79,8 +97,8 @@ class NetworkScannerCard extends HTMLElement {
       last_scan_entity: "sensor.network_scanner_last_scan",
       scan_button: "button.network_scanner_scan_now",
       title: "Réseau",
-      accent: "bleu",
       theme: "auto",
+      ...GV_DEFAULTS,
       show_mac: false,
       show_vendor: true,
       group_by_type: false,
@@ -133,8 +151,8 @@ class NetworkScannerCard extends HTMLElement {
 
   _isDark() {
     const t = this._config.theme;
-    if (t === "sombre") return true;
-    if (t === "clair") return false;
+    if (t === "dark" || t === "sombre") return true;
+    if (t === "light" || t === "clair") return false;
     if (this._hass?.themes && typeof this._hass.themes.darkMode === "boolean") return this._hass.themes.darkMode;
     return window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
   }
@@ -146,7 +164,6 @@ class NetworkScannerCard extends HTMLElement {
   _render() {
     if (!this._config) return;
     const c = this._config;
-    const hue = NSC_ACCENTS[c.accent] ?? NSC_ACCENTS.bleu;
     const dark = this._isDark();
     const all = this._devices();
     const unknown = all.filter((d) => !d.known).length;
@@ -172,7 +189,7 @@ class NetworkScannerCard extends HTMLElement {
         <div class="row ${d.known ? "" : "unk"} ${open ? "open" : ""}" data-mac="${nscEsc(d.mac)}">
           <div class="ico"><ha-icon icon="${d.known ? this._icon(d.type) : NSC_TYPE_ICONS.inconnu}"></ha-icon></div>
           <div class="main">
-            <div class="name">${nscEsc(d.name)}${d.known ? "" : ' <span class="tag">Inconnu</span>'}</div>
+            <div class="name"><span class="nt">${nscEsc(d.name)}</span>${d.known ? "" : '<span class="tag">Inconnu</span>'}</div>
             <div class="sub">${
               [c.show_vendor && d.vendor ? nscEsc(d.vendor) : "", c.show_mac ? `<span class="mono">${nscEsc(d.mac)}</span>` : ""]
                 .filter(Boolean).join(" · ") || nscEsc(d.type)
@@ -216,9 +233,8 @@ class NetworkScannerCard extends HTMLElement {
     const caret = keepFocus ? this.shadowRoot.activeElement.selectionStart : null;
 
     this.shadowRoot.innerHTML = `
-      <style>${this._css(hue, dark)}</style>
-      <ha-card>
-        <div class="glass">
+      <style>${this._css()}</style>
+      <ha-card class="${dark ? "dark" : "light"}" style="${gvStyle(c, dark)}">
           <div class="head">
             <div class="hico"><ha-icon icon="mdi:lan"></ha-icon></div>
             <div class="htxt">
@@ -230,8 +246,8 @@ class NetworkScannerCard extends HTMLElement {
 
           <div class="stats">
             <div class="stat"><b>${all.length}</b><span>appareils</span></div>
-            <div class="stat"><b>${all.length - unknown}</b><span>identifiés</span></div>
-            <div class="stat ${unknown ? "warn" : "ok"}"><b>${unknown}</b><span>inconnu${unknown > 1 ? "s" : ""}</span></div>
+            <div class="stat n"><b>${all.length - unknown}</b><span>identifiés</span></div>
+            <div class="stat ${unknown ? "warn" : ""}"><b>${unknown}</b><span>inconnu${unknown > 1 ? "s" : ""}</span></div>
           </div>
 
           <div class="searchbox">
@@ -246,7 +262,6 @@ class NetworkScannerCard extends HTMLElement {
           </div>
 
           <div class="list">${body}</div>
-        </div>
       </ha-card>`;
 
     const root = this.shadowRoot;
@@ -283,162 +298,112 @@ class NetworkScannerCard extends HTMLElement {
     });
   }
 
-  _css(h, dark) {
-    const txt = dark ? "#eef1f6" : "#1c2430";
-    const sub = dark ? "rgba(238,241,246,.62)" : "rgba(28,36,48,.6)";
-    const glass = dark ? "rgba(22,26,34,.55)" : "rgba(255,255,255,.55)";
-    const tile = dark ? "rgba(255,255,255,.06)" : "rgba(255,255,255,.6)";
-    const border = dark ? "rgba(255,255,255,.12)" : "rgba(255,255,255,.75)";
-    const acc = `hsl(${h} 85% ${dark ? 62 : 48}%)`;
-    const accSoft = `hsla(${h} 85% 55% / ${dark ? 0.18 : 0.14})`;
-    const warn = dark ? "#ffb35c" : "#d9730d";
-    const warnSoft = dark ? "rgba(255,179,92,.14)" : "rgba(217,115,13,.1)";
+  _css() {
     return `
       :host { display:block; }
-      ha-card { background:none; border:none; box-shadow:none; overflow:visible; }
-      .glass {
-        position:relative; padding:16px; border-radius:22px; color:${txt};
-        background:
-          radial-gradient(120% 80% at 0% 0%, hsla(${h} 90% 60% / ${dark ? 0.22 : 0.18}), transparent 60%),
-          radial-gradient(90% 70% at 100% 100%, hsla(${(h + 40) % 360} 90% 60% / ${dark ? 0.14 : 0.12}), transparent 60%),
-          ${glass};
-        border:1px solid ${border};
-        backdrop-filter:blur(18px) saturate(160%); -webkit-backdrop-filter:blur(18px) saturate(160%);
-        box-shadow:0 10px 30px rgba(0,0,0,${dark ? 0.35 : 0.08});
-        font-family:var(--paper-font-body1_-_font-family, system-ui, sans-serif);
-      }
-      .mono { font-family:ui-monospace, "SF Mono", Menlo, Consolas, monospace; font-variant-numeric:tabular-nums; }
+      ha-card.dark { --tx:#f4f6fb; --mu:#a9afc0; --bg:var(--g-bg-x,linear-gradient(160deg,#1b1e32 0%,#1f1b2c 55%,#1c1620 100%)); --bd:rgba(255,255,255,.14); --sh:0 .6em 2em rgba(0,0,0,.35); --gl:rgba(255,255,255,.07); --glb:rgba(255,255,255,.13); --fi:rgba(255,255,255,.1); --fib:rgba(255,255,255,.18); --wa:#ff7a76; }
+      ha-card.light { --tx:#1c2030; --mu:#5d6477; --bg:var(--g-bg-x,linear-gradient(160deg,#f8f9fd 0%,#eef1f8 55%,#f8f8fa 100%)); --bd:rgba(20,24,40,.12); --sh:0 .4em 1.4em rgba(20,24,40,.12); --gl:rgba(255,255,255,.7); --glb:rgba(20,24,40,.1); --fi:rgba(20,24,40,.06); --fib:rgba(20,24,40,.14); --wa:#d64541; }
+      ha-card { --ac:var(--acc-ui-x,#e8902c); --acs:color-mix(in srgb,var(--ac) 16%,transparent); --was:color-mix(in srgb,var(--wa) 16%,transparent); display:flex; flex-direction:column; gap:12px; padding:16px; color:var(--tx); border-radius:24px; border:1px solid var(--bd); background:var(--bg); box-shadow:var(--sh); }
+      .mono { font-family:ui-monospace,"SF Mono",Menlo,Consolas,monospace; font-variant-numeric:tabular-nums; }
       .head { display:flex; align-items:center; gap:12px; }
-      .hico { width:44px; height:44px; border-radius:14px; display:grid; place-items:center; background:${accSoft}; color:${acc}; }
+      .hico { width:42px; height:42px; border-radius:14px; display:grid; place-items:center; background:var(--acs); color:var(--ac); }
       .htxt { flex:1; min-width:0; }
-      .title { font-size:18px; font-weight:700; letter-spacing:.2px; }
-      .meta { font-size:12.5px; color:${sub}; margin-top:2px; }
-      .scan { width:40px; height:40px; border-radius:12px; border:1px solid ${border}; background:${tile}; color:${acc}; cursor:pointer; display:grid; place-items:center; }
-      .scan.spin ha-icon { animation:nscspin 1s linear infinite; }
+      .title { font-size:1.1em; font-weight:650; }
+      .meta { color:var(--mu); font-size:.8em; font-weight:600; margin-top:2px; }
+      .scan { width:38px; height:38px; border-radius:50%; border:1px solid var(--fib); background:var(--fi); color:var(--tx); cursor:pointer; display:grid; place-items:center; --mdc-icon-size:20px; }
+      .scan.spin ha-icon { animation:nscspin 1s linear infinite; color:var(--ac); }
       @keyframes nscspin { to { transform:rotate(360deg); } }
 
-      .stats { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; margin:14px 0 12px; }
-      .stat { background:${tile}; border:1px solid ${border}; border-radius:14px; padding:9px 6px; text-align:center; }
-      .stat b { display:block; font-size:20px; font-weight:700; color:${acc}; }
-      .stat span { font-size:11.5px; color:${sub}; }
-      .stat.warn b { color:${warn}; }
+      .stats { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; }
+      .stat { padding:.45em .6em; border-radius:.9em; background:var(--gl); border:1px solid var(--glb); font-size:.74em; color:var(--mu); }
+      .stat b { display:block; font-size:1.55em; color:var(--tx); }
+      .stat.n b { color:var(--ac); }
+      .stat.warn b { color:var(--wa); }
 
-      .searchbox { display:flex; align-items:center; gap:8px; padding:0 12px; height:40px; border-radius:12px; background:${tile}; border:1px solid ${border}; color:${sub}; }
-      .searchbox input { flex:1; min-width:0; border:none; outline:none; background:none; color:${txt}; font-size:14px; }
-      .searchbox input::placeholder { color:${sub}; }
+      .searchbox { display:flex; align-items:center; gap:8px; padding:0 12px; height:40px; border-radius:2em; background:var(--fi); border:1px solid var(--fib); color:var(--mu); --mdc-icon-size:20px; }
+      .searchbox input { flex:1; min-width:0; border:none; outline:none; background:none; color:var(--tx); font:inherit; font-size:16px; }
+      .searchbox input::placeholder { color:var(--mu); }
 
-      .chips { display:flex; gap:6px; overflow-x:auto; padding:10px 0 4px; scrollbar-width:none; }
+      .chips { display:flex; gap:6px; overflow-x:auto; margin-top:-4px; padding-bottom:2px; scrollbar-width:none; }
       .chips::-webkit-scrollbar { display:none; }
-      .chip { flex:none; display:flex; align-items:center; gap:6px; border:1px solid ${border}; background:${tile}; color:${txt}; border-radius:999px; padding:5px 11px; font-size:12.5px; cursor:pointer; }
-      .chip span { font-size:11px; color:${sub}; }
-      .chip.on { background:${acc}; border-color:${acc}; color:#fff; }
+      .chip { flex:none; display:flex; align-items:center; gap:6px; font:inherit; font-size:.8em; font-weight:650; border:1px solid var(--fib); background:var(--fi); color:var(--tx); border-radius:2em; padding:.4em .9em; cursor:pointer; }
+      .chip span { font-size:.9em; font-weight:500; color:var(--mu); }
+      .chip.on { background:var(--ac); border-color:var(--ac); color:#fff; }
       .chip.on span { color:rgba(255,255,255,.85); }
-      .chip.warnchip:not(.on) { color:${warn}; }
-      .chip.warnchip.on { background:${warn}; border-color:${warn}; }
+      .chip.warnchip:not(.on) { color:var(--wa); }
+      .chip.warnchip.on { background:var(--wa); border-color:var(--wa); }
 
-      .list { margin-top:8px; max-height:${this._config.max_height || 520}px; overflow-y:auto; padding-right:2px; }
-      .group { display:flex; align-items:center; gap:6px; font-size:12px; font-weight:600; text-transform:uppercase; letter-spacing:.6px; color:${sub}; margin:12px 4px 6px; --mdc-icon-size:16px; }
+      .list { max-height:${this._config.max_height || 520}px; overflow-y:auto; margin:0 -4px; padding:0 4px; }
+      .group { display:flex; align-items:center; gap:6px; font-size:.75em; font-weight:650; text-transform:uppercase; letter-spacing:.06em; color:var(--mu); margin:12px 4px 6px; --mdc-icon-size:16px; }
+      .group:first-child { margin-top:2px; }
       .group span { margin-left:auto; font-weight:500; }
-      .row { display:flex; align-items:center; gap:11px; padding:8px 10px; border-radius:14px; cursor:pointer; transition:background .15s; }
-      .row:hover, .row.open { background:${tile}; }
-      .ico { width:36px; height:36px; flex:none; border-radius:11px; display:grid; place-items:center; background:${accSoft}; color:${acc}; --mdc-icon-size:20px; }
-      .row.unk .ico { background:${warnSoft}; color:${warn}; }
+      .row { display:flex; align-items:center; gap:11px; padding:8px 10px; border-radius:14px; cursor:pointer; border:1px solid transparent; transition:background .15s; }
+      .row:hover, .row.open { background:var(--gl); border-color:var(--glb); }
+      .ico { width:36px; height:36px; flex:none; border-radius:11px; display:grid; place-items:center; background:var(--acs); color:var(--ac); --mdc-icon-size:20px; }
+      .row.unk .ico { background:var(--was); color:var(--wa); }
       .main { flex:1; min-width:0; }
-      .name { font-size:14px; font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
-      .sub { font-size:12px; color:${sub}; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; margin-top:1px; }
-      .tag { font-size:10.5px; font-weight:600; color:${warn}; background:${warnSoft}; border-radius:6px; padding:1px 6px; margin-left:4px; vertical-align:1px; }
-      .ip { flex:none; font-size:13px; font-weight:600; color:${acc}; background:${accSoft}; padding:4px 8px; border-radius:8px; }
-      .row.unk .ip { color:${warn}; background:${warnSoft}; }
+      .name { display:flex; align-items:center; gap:6px; font-weight:650; min-width:0; } .nt { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; min-width:0; }
+      .sub { font-size:.75em; color:var(--mu); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; margin-top:1px; }
+      .tag { font-size:.72em; font-weight:650; color:var(--wa); background:var(--was); border-radius:6px; padding:1px 6px; flex:none; }
+      .ip { flex:none; font-size:.82em; font-weight:650; color:var(--ac); background:var(--acs); padding:.3em .6em; border-radius:2em; }
+      .row.unk .ip { color:var(--wa); background:var(--was); }
 
-      .details { margin:2px 6px 8px 57px; padding:10px 12px; border-radius:12px; background:${tile}; border:1px solid ${border}; font-size:12.5px; }
+      .details { margin:2px 4px 8px 57px; padding:10px 12px; border-radius:.9em; background:var(--gl); border:1px solid var(--glb); font-size:.82em; }
       .details > div { display:flex; justify-content:space-between; gap:12px; padding:3px 0; }
-      .details span { color:${sub}; }
-      .details b { font-weight:600; text-align:right; word-break:break-all; }
+      .details span { color:var(--mu); }
+      .details b { font-weight:650; text-align:right; word-break:break-all; }
       .details .actions { justify-content:flex-start; gap:8px; padding-top:8px; }
-      .btn { display:inline-flex; align-items:center; gap:5px; font-size:12.5px; font-weight:600; text-decoration:none; color:${acc}; background:${accSoft}; border:none; border-radius:9px; padding:6px 10px; cursor:pointer; --mdc-icon-size:16px; font-family:inherit; }
-      .empty { text-align:center; color:${sub}; padding:24px 0; font-size:13px; }
+      .btn { font:inherit; font-size:.95em; font-weight:650; display:inline-flex; align-items:center; gap:.4em; padding:.45em .9em; border-radius:2em; border:1px solid var(--fib); background:var(--fi); color:var(--tx); cursor:pointer; text-decoration:none; --mdc-icon-size:16px; }
+      .empty { text-align:center; color:var(--mu); padding:24px 0; font-size:.85em; }
     `;
   }
 }
 
 /* ---------- Éditeur visuel ---------- */
 
+const NSC_LABELS = {
+  ...GV_LABELS,
+  entity: "Capteur Network Scanner",
+  last_scan_entity: "Capteur « dernier scan »",
+  scan_button: "Bouton « scanner maintenant »",
+  title: "Titre",
+  theme: "Thème",
+  show_vendor: "Afficher le fabricant",
+  show_mac: "Afficher l'adresse MAC",
+  group_by_type: "Regrouper par type",
+  max_height: "Hauteur max de la liste (px)",
+};
+
 class NetworkScannerCardEditor extends HTMLElement {
-  setConfig(config) {
-    this._config = { ...config };
-    this._build();
-  }
-
-  set hass(hass) {
-    this._hass = hass;
-    if (this._form) this._form.hass = hass;
-  }
-
+  setConfig(c) { this._config = { ...NetworkScannerCard.getStubConfig(), ...c }; if (!this._form) this._build(); else this._form.data = this._config; }
+  set hass(h) { this._hass = h; if (this._form) this._form.hass = h; }
   _build() {
-    if (!this._form) {
-      this._form = document.createElement("ha-form");
-      this._form.computeLabel = (s) => ({
-        entity: "Capteur Network Scanner",
-        last_scan_entity: "Capteur « dernier scan »",
-        scan_button: "Bouton « scanner maintenant »",
-        title: "Titre",
-        accent: "Nuance de couleur",
-        theme: "Thème",
-        show_vendor: "Afficher le fabricant",
-        show_mac: "Afficher l'adresse MAC",
-        group_by_type: "Regrouper par type",
-        max_height: "Hauteur max de la liste (px)",
-      }[s.name] || s.name);
-      this._form.addEventListener("value-changed", (e) => {
-        this._config = e.detail.value;
-        this.dispatchEvent(new CustomEvent("config-changed", {
-          detail: { config: this._config }, bubbles: true, composed: true,
-        }));
-      });
-      this.appendChild(this._form);
-    }
-    this._form.schema = [
-      { name: "entity", required: true, selector: { entity: { domain: "sensor" } } },
-      { name: "last_scan_entity", selector: { entity: { domain: "sensor" } } },
-      { name: "scan_button", selector: { entity: { domain: "button" } } },
+    const el = document.createElement("ha-form");
+    el.hass = this._hass; el.data = this._config; el.computeLabel = (s) => NSC_LABELS[s.name] || s.name;
+    el.schema = [
       { name: "title", selector: { text: {} } },
-      {
-        type: "grid", name: "", schema: [
-          { name: "accent", selector: { select: { mode: "dropdown", options: [
-            { value: "bleu", label: "Bleu" }, { value: "cyan", label: "Cyan" },
-            { value: "vert", label: "Vert" }, { value: "violet", label: "Violet" },
-            { value: "rose", label: "Rose" }, { value: "orange", label: "Orange" },
-          ] } } },
-          { name: "theme", selector: { select: { mode: "dropdown", options: [
-            { value: "auto", label: "Automatique" }, { value: "clair", label: "Clair" }, { value: "sombre", label: "Sombre" },
-          ] } } },
-        ],
-      },
-      {
-        type: "grid", name: "", schema: [
-          { name: "show_vendor", selector: { boolean: {} } },
-          { name: "show_mac", selector: { boolean: {} } },
-          { name: "group_by_type", selector: { boolean: {} } },
-        ],
-      },
+      { name: "entity", required: true, selector: { entity: { domain: "sensor" } } },
+      { type: "grid", name: "", schema: [
+        { name: "last_scan_entity", selector: { entity: { domain: "sensor" } } },
+        { name: "scan_button", selector: { entity: { domain: "button" } } }] },
+      { type: "grid", name: "", schema: [
+        { name: "show_vendor", selector: { boolean: {} } },
+        { name: "show_mac", selector: { boolean: {} } },
+        { name: "group_by_type", selector: { boolean: {} } }] },
       { name: "max_height", selector: { number: { min: 200, max: 1500, step: 20, mode: "box", unit_of_measurement: "px" } } },
+      { name: "theme", selector: { select: { mode: "dropdown", options: [{ value: "auto", label: "Automatique" }, { value: "light", label: "Clair" }, { value: "dark", label: "Sombre" }] } } },
+      { type: "expandable", name: "", title: "Nuance de couleur", schema: GV_FIELDS },
     ];
-    this._form.data = this._config;
-    if (this._hass) this._form.hass = this._hass;
+    el.addEventListener("value-changed", (ev) => { ev.stopPropagation(); this.dispatchEvent(new CustomEvent("config-changed", { detail: { config: ev.detail.value }, bubbles: true, composed: true })); });
+    this._form = el; this.appendChild(el);
   }
 }
 
-customElements.define("network-scanner-card", NetworkScannerCard);
-customElements.define("network-scanner-card-editor", NetworkScannerCardEditor);
-
-window.customCards = window.customCards || [];
-window.customCards.push({
-  type: "network-scanner-card",
-  name: "Network Scanner Card",
-  description: "Liste des appareils du réseau (IP, nom, fabricant) — style verre",
-  preview: true,
-});
-
-console.info(`%c NETWORK-SCANNER-CARD %c v${NSC_VERSION} `,
-  "background:#1e88e5;color:#fff;font-weight:700;border-radius:4px 0 0 4px;padding:2px 4px",
-  "background:#263238;color:#fff;border-radius:0 4px 4px 0;padding:2px 4px");
+if (!customElements.get("network-scanner-card")) {
+  customElements.define("network-scanner-card", NetworkScannerCard);
+  customElements.define("network-scanner-card-editor", NetworkScannerCardEditor);
+  window.customCards = window.customCards || [];
+  window.customCards.push({ type: "network-scanner-card", name: "Réseau — Network Scanner (FR)", description: "Liste des appareils du réseau : nom, IP, fabricant, recherche et filtres.", preview: true });
+}
+console.info(`%c NETWORK-SCANNER %c v${NSC_VERSION} `, "color:#fff;background:#e8902c;font-weight:700;border-radius:3px 0 0 3px;padding:2px 4px", "color:#e8902c;background:#fff;font-weight:700;border-radius:0 3px 3px 0;padding:2px 4px");
+}

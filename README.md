@@ -2,7 +2,7 @@
 
 Carte Lovelace pour l'intégration [Network Scanner](https://github.com/parvez/network_scanner) : la liste des appareils du réseau avec leur nom, leur adresse IP et leur fabricant.
 
-- Effet verre, thème clair/sombre automatique, 6 nuances de couleur
+- Style verre commun à mes cartes : thème clair/sombre automatique, nuance de couleur (selon le thème, 8 nuances, ou personnalisée) et intensité réglables
 - Compteurs : appareils, identifiés, inconnus
 - Recherche par nom, IP, MAC ou fabricant
 - Filtres par type et filtre « Inconnus »
@@ -20,8 +20,10 @@ entity: sensor.network_scanner
 last_scan_entity: sensor.network_scanner_last_scan
 scan_button: button.network_scanner_scan_now
 title: Réseau
-accent: bleu          # bleu, cyan, vert, violet, rose, orange
-theme: auto           # auto, clair, sombre
+theme: auto           # auto, light, dark
+nuance: theme         # theme, braise, ocean, lagon, foret, lavande, framboise, ambre, ardoise, perso
+nuance_perso: [47, 143, 216]   # si nuance: perso
+intensite: 1          # 0 à 2
 show_vendor: true
 show_mac: false
 group_by_type: false
